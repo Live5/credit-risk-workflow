@@ -1,6 +1,6 @@
 ---
 name: credit-risk-workflow
-description: Diagnose credit portfolio changes and build or validate behavioural PD models. Use for 首逾归因、逾期分析、信贷风控建模、时间外验证, FPD7, vintage and DPD investigations, score calibration, or credit policy backtests.
+description: Analyze application decisions, portfolio changes and behavioural PD. Use for decline precedence, rule overlap, score coverage, policy replay, FPD7, Vintage, DPD, OOT calibration, 拒绝原因优先级、审批率变化、策略回测、首逾归因、信贷风控建模和时间外验证。
 ---
 
 # Credit risk workflow
@@ -14,6 +14,11 @@ Work in the user's language. In Chinese, keep technical names such as Vintage, O
 - Use [the data contract](workflow.md) to map a local extract into the helper. Keep source files untouched. Inspect missingness, ranges and outliers before fitting. Never infer a clean payment from a missing outcome. If only a question or schema is available, give a query or design and label any example as synthetic.
 
 ## Choose the analysis
+
+**Application decisions.** Use [application inputs](workflow.md#application-decisions) for decline attribution, score distributions and policy comparisons. For a fictional example run `python3 risk.py decisions --demo`. For a local extract run `python3 risk.py decisions --csv applications.csv --cutoff YYYY-MM-DD --order A,B,C` with the actual precedence list. Add `--compare-order C,A,B` only to test a different attribution order. Filter with `--market` and `--product` as needed. Never infer ranking from the order of logged events.
+
+- Reconcile exclusions, resolved decisions and primary counts. Report missing scores separately. For a reason show primary count divided by declines and by resolved applications. Compare those figures with all hits and sole hits.
+- Separate reassignments under a different priority from approval changes under a different policy. Show both directions of migration and the net change in percentage points. If candidate decisions are unavailable, omit the migration estimate. If investigating a trend, compare disjoint extracts with the same definitions and order, then check coverage, product mix and policy versions before attributing cause.
 
 **Portfolio movement.** Start with counts and rates on equally mature cohorts. Investigate posting delays, retries, refunds, policy and channel changes before attributing a trend. For FPD7 run `python3 risk.py fpd loans.csv --cutoff YYYY-MM-DD --cohorts OLD NEW`. Use stable segments such as new/returning × channel × score band. Report the new rate under the old mix, both contributions in percentage points and the segments driving them. Check they sum to the observed change. For DPD, Vintage and policy simulations follow [portfolio checks](workflow.md#portfolio-checks).
 

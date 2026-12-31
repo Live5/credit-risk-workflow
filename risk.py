@@ -1,5 +1,6 @@
 """Local credit risk diagnostics. Prints aggregate JSON, never individual scores."""
 import argparse
+import decisions
 import calendar
 import csv
 import json
@@ -216,9 +217,18 @@ def demo_pd():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="mode")
-    sub.add_parser("demo", help="Run both synthetic workflows")
+    sub.add_parser("demo", help="Run all synthetic workflows")
     example = sub.add_parser("examples", help="Write synthetic CSVs to a new directory")
     example.add_argument("directory", type=Path)
+    app = sub.add_parser("decisions", help="Audit decline reasons, score coverage and policy migration")
+    source = app.add_mutually_exclusive_group(required=True)
+    source.add_argument("--demo", action="store_true")
+    source.add_argument("--csv", type=Path)
+    app.add_argument("--cutoff", type=day)
+    app.add_argument("--order", help="Baseline reason codes, highest priority first, comma-separated")
+    app.add_argument("--compare-order", help="Permutation of baseline codes")
+    app.add_argument("--market")
+    app.add_argument("--product")
     for mode in ("fpd", "model"):
         cmd = sub.add_parser(mode)
         cmd.add_argument("csv", type=Path)
@@ -233,7 +243,8 @@ def main():
     try:
         if args.mode == "examples":
             args.directory.mkdir()
-            for filename, rows in [("loans.csv", demo_fpd()), ("snapshots.csv", demo_pd())]:
+            for filename, rows in [("loans.csv", demo_fpd()), ("snapshots.csv", demo_pd()),
+                                   ("applications.csv", decisions.demo_rows())]:
                 first = next(rows)
                 with (args.directory / filename).open("x", encoding="utf-8", newline="") as stream:
                     writer = csv.DictWriter(stream, fieldnames=list(first))
@@ -243,14 +254,23 @@ def main():
             output = dict(synthetic=True, directory=str(args.directory))
         elif args.mode == "demo":
             output = dict(synthetic=True,
+                          decisions=decisions.demo(),
                           fpd=fpd(demo_fpd(), day("2024-03-01"), "2024-01", "2024-02"),
                           pd=model(demo_pd(), day("2025-12-31"), day("2022-01-01"), day("2024-01-01")))
+        elif args.mode == "decisions":
+            if args.demo:
+                require(args.order is None and args.cutoff is None, "Demo uses fixed baseline and cutoff")
+                output = decisions.demo(args.compare_order, args.market, args.product)
+            else:
+                require(args.cutoff and args.order, "Supply --cutoff and --order for CSV")
+                output = decisions.analyze(read(args.csv), args.cutoff, args.order,
+                                           args.compare_order, args.market, args.product)
         elif args.mode == "fpd":
             output = fpd(read(args.csv), args.cutoff, *args.cohorts)
         elif args.mode == "model":
             output = model(read(args.csv), args.cutoff, args.validation, args.oot, args.review)
         else:
-            parser.error("Choose demo, examples, fpd or model")
+            parser.error("Choose demo, examples, decisions, fpd or model")
         print(json.dumps(output, allow_nan=False, indent=2, ensure_ascii=False))
     except (ValueError, KeyError, OSError, ImportError, csv.Error) as exc:
         parser.error(str(exc))

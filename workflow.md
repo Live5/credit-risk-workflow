@@ -1,6 +1,27 @@
 # Input contracts and review notes
 
-Use UTF-8 CSV with a header. Dates represent end of business day in one timezone, written YYYY-MM-DD. Both commands consume prepared labels. Verify event history, source coverage and label availability upstream. An extract cutoff is the last **fully posted** date.
+Use UTF-8 CSV with a header. Dates represent end of business day in one timezone, written YYYY-MM-DD. The helpers consume prepared outcomes. Verify event history, source coverage and label availability upstream. An extract cutoff is the last **fully posted** date.
+
+## Application decisions
+
+```csv
+application_id,as_of,market,product,decision,reasons,business_score,owner_score,candidate_decision
+A01,2026-06-15,MX,trade,declined,NO_FILE|OWNER,,35,declined
+A02,2026-06-15,MX,trade,approved,,60,40,declined
+A03,2026-06-15,MX,trade,declined,BUSINESS,43,70,approved
+A04,2026-06-15,MX,trade,withdrawn,,,,
+```
+
+Run this example with `python3 risk.py decisions --csv applications.csv --cutoff 2026-06-30 --order NO_FILE,BUSINESS,OWNER --compare-order OWNER,NO_FILE,BUSINESS`. One of two declines changes primary code. Two of three resolved applications change decision under the paired candidate, leaving the net decline rate unchanged.
+
+- Use one row per application with a unique, pseudonymous ID. Resolve resubmissions, manual overrides and revisions upstream. Freeze an extract at the reporting date. The inclusive cutoff filters rows by status date and cannot reconstruct prior states. Use the same decision channel for comparisons.
+- Match market and product codes exactly. Exclusions are counted once in order of date, filter and status. Only approved and declined applications enter the denominator. Pending, referred and withdrawn rows are counted separately. Unknown decisions fail validation.
+- For approved applications leave reasons empty. For declines supply all distinct blocking flags separated by pipes. Repeated flags count once. A first-hit-only log cannot establish overlap or support reranking. Use a complete, case-sensitive list for `--order` with the highest priority first. The comparison must be a permutation. Unknown codes stop the analysis.
+- Primary is the first matching code, exclusive is the only distinct hit, and hits counts every application matching a code. Only primary counts sum to total declines. Share uses declines as denominator, incidence uses all resolved decisions. Missing denominators produce null.
+- Use comparable higher-is-better scores on a common 0–100 scale. Leave missing values blank. Zero is scored. Coverage and bands describe all resolved decisions. Bands are [0,40), [40,70) and [70,100]. Do not compare raw vendor scales across regions.
+- Supply `candidate_decision` only for a paired replay on identical applications with identical information dates. If present it must be complete for eligible rows. Omit the entire column if unavailable. The helper compares precomputed outcomes. A priority change alone never triggers a policy switch. A paired switch supplies no evidence of subsequent repayment or prevented losses.
+
+The independent example has three markets (US, MX, EU) and three products (trade, equipment, line). Five illustrative codes cover verification, payment history, absent business score, low business score and low owner score. The demo compares moving OWNER first with a separate change of score thresholds. Its synthetic portfolio has no connection to live applications.
 
 ## FPD7 input
 
