@@ -1,4 +1,4 @@
 interface:
   display_name: "Credit Risk Workflow"
-  short_description: "Diagnose delinquency shifts and backtest PD models"
-  default_prompt: "Use $credit-risk-workflow to decompose the change in FPD7 and validate a behavioural PD model on mature cohorts."
+  short_description: "Analyze declines, policy changes, FPD and PD models"
+  default_prompt: "Use $credit-risk-workflow to compare primary decline reasons, score coverage and approval changes in the synthetic Mexico sample."
